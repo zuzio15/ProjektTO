@@ -263,6 +263,10 @@ Konfiguracja znajduje się w `src/main/resources/application.properties`:
 
 Plik `clinic.db` jest dołączony do repozytorium. Operacje wykonane podczas testowania mogą zmieniać jego zawartość. Aby rozpocząć pracę na czystej bazie, zatrzymaj aplikację i wykonaj kopię lub usuń `clinic.db`; przy następnym uruchomieniu Hibernate utworzy strukturę tabel ponownie.
 
+## Diagram UML
+
+<img width="1242" height="644" alt="image" src="https://github.com/user-attachments/assets/050606d3-a572-4e85-b847-0fa1c17dfd2e" />
+
 ## Struktura projektu
 
 ```text
