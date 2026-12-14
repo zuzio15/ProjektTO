@@ -3,6 +3,9 @@ package pl.project.doctor;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import pl.project.doctor.dto.CreateDoctorDto;
+import pl.project.doctor.dto.DoctorDetailsDto;
+import pl.project.doctor.dto.DoctorListItemDto;
 
 import java.util.List;
 
@@ -11,25 +14,30 @@ import java.util.List;
 public class DoctorController {
 
     private final DoctorService doctorService;
+    private final DoctorMapper doctorMapper;
 
-    public DoctorController(DoctorService doctorService) {
+    public DoctorController(DoctorService doctorService, DoctorMapper doctorMapper) {
         this.doctorService = doctorService;
+        this.doctorMapper = doctorMapper;
     }
 
     @GetMapping
-    public List<Doctor> getAll() {
-        return doctorService.getAllDoctors();
+    public List<DoctorListItemDto> getAll() {
+        return doctorService.getAllDoctors().stream()
+                .map(doctorMapper::toListItemDto)
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public Doctor getById(@PathVariable Long id) {
-        return doctorService.getDoctorById(id);
+    public DoctorDetailsDto getById(@PathVariable Long id) {
+        return doctorMapper.toDetailsDto(doctorService.getDoctorById(id));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Doctor create(@Valid @RequestBody Doctor doctor) {
-        return doctorService.addDoctor(doctor);
+    public DoctorDetailsDto create(@Valid @RequestBody CreateDoctorDto createDoctorDto) {
+        Doctor doctor = doctorMapper.toEntity(createDoctorDto);
+        return doctorMapper.toDetailsDto(doctorService.addDoctor(doctor));
     }
 
     @DeleteMapping("/{id}")
