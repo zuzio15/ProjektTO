@@ -29,10 +29,10 @@ public class PatientService {
     public Patient addPatient(Patient patient) {
         patient.setId(null);
 
-        String pesel = patient.getPesel().trim();
+        String pesel = patient.getPesel() == null ? null : patient.getPesel().trim();
         patient.setPesel(pesel);
 
-        if (!isValidPesel(pesel)) {
+        if (!PeselValidator.isValid(pesel)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Niepoprawny numer PESEL: " + pesel);
         }
@@ -52,24 +52,5 @@ public class PatientService {
         }
 
         patientRepository.deleteById(id);
-    }
-
-    private boolean isValidPesel(String pesel) {
-        if (pesel == null || !pesel.matches("\\d{11}")) {
-            return false;
-        }
-
-        int[] weights = {1, 3, 7, 9, 1, 3, 7, 9, 1, 3};
-
-        int sum = 0;
-
-        for (int i = 0; i < 10; i++) {
-            int digit = pesel.charAt(i) - '0';
-            sum += digit * weights[i];
-        }
-
-        int controlDigit = (10 - (sum % 10)) % 10;
-
-        return controlDigit == (pesel.charAt(10) - '0');
     }
 }

@@ -3,6 +3,9 @@ package pl.project.patient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -189,6 +192,56 @@ class PatientServiceTest {
         // then
         assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(patientRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "95851500016", // 1895-05-15
+            "00222900016", // 2000-02-29 (rok przestępny)
+            "02270803624"  // 2002-07-08
+    })
+    void shouldAddPatientWithValidPeselFromDifferentCenturies(String validPesel) {
+        // given
+        patient.setPesel(validPesel);
+        when(patientRepository.existsByPesel(validPesel)).thenReturn(false);
+        when(patientRepository.save(any(Patient.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        Patient result = patientService.addPatient(patient);
+
+        // then
+        assertEquals(validPesel, result.getPesel());
+        verify(patientRepository).existsByPesel(validPesel);
+        verify(patientRepository).save(patient);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {
+            "   ",         // same spacje
+            "00000000000", // same zera mimo poprawnej cyfry kontrolnej
+            "99131500011", // nieistniejący miesiąc 13
+            "99043100019", // 31 kwietnia nie istnieje
+            "99023000010", // 30 lutego nie istnieje
+            "00022900010", // 29 lutego 1900 (rok nieprzestępny)
+            "23222900015", // 29 lutego 2023 (rok nieprzestępny)
+            "99251400019", // data urodzenia z przyszłości (2099-05-14)
+            "50451500013"  // data urodzenia z przyszłości (2150-05-15)
+    })
+    void shouldThrowExceptionWhenPeselHasInvalidDateOrIsBlank(String invalidPesel) {
+        // given
+        patient.setPesel(invalidPesel);
+
+        // when
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> patientService.addPatient(patient)
+        );
+
+        // then
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verifyNoInteractions(patientRepository);
     }
 
     @Test
