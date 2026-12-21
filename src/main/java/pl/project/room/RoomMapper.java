@@ -4,6 +4,9 @@ import org.springframework.stereotype.Component;
 import pl.project.room.dto.CreateRoomDto;
 import pl.project.room.dto.RoomDetailsDto;
 import pl.project.room.dto.RoomListItemDto;
+import pl.project.room.dto.RoomShiftDto;
+
+import java.util.List;
 
 @Component
 public class RoomMapper {
@@ -13,9 +16,14 @@ public class RoomMapper {
     }
 
     public RoomDetailsDto toDetailsDto(Room room) {
+        return toDetailsDto(room, List.of());
+    }
+
+    public RoomDetailsDto toDetailsDto(Room room, List<RoomShiftDto> shifts) {
         return new RoomDetailsDto(
                 room.getId(),
-                room.getRoomNumber()
+                room.getRoomNumber(),
+                shifts
         );
     }
 

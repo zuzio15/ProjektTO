@@ -2,16 +2,21 @@ package pl.project.doctor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import pl.project.shift.Shift;
+import pl.project.shift.ShiftRepository;
 
 import java.util.List;
 
 @Service
 public class DoctorService {
     private final DoctorRepository doctorRepository;
+    private final ShiftRepository shiftRepository;
 
-    public DoctorService(DoctorRepository doctorRepository) {
+    public DoctorService(DoctorRepository doctorRepository, ShiftRepository shiftRepository) {
         this.doctorRepository = doctorRepository;
+        this.shiftRepository = shiftRepository;
     }
 
     public List<Doctor> getAllDoctors() {
@@ -22,6 +27,14 @@ public class DoctorService {
         return doctorRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + id));
+    }
+
+    public List<Shift> getDoctorShifts(Long id) {
+        if (!doctorRepository.existsById(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + id);
+        }
+        return shiftRepository.findByDoctorIdOrderByDateAscStartTimeAsc(id);
     }
 
     public Doctor addDoctor(Doctor doctor) {
@@ -42,10 +55,16 @@ public class DoctorService {
         return doctorRepository.save(doctor);
     }
 
+    @Transactional
     public void deleteDoctor(Long id) {
         if (!doctorRepository.existsById(id)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + id);
+        }
+        if (shiftRepository.existsByDoctorId(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Nie można usunąć lekarza o ID " + id + ", ponieważ ma przypisane dyżury");
         }
         doctorRepository.deleteById(id);
     }
