@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="pl.project.ui.MainController"
+            prefWidth="1100"
+            prefHeight="750">
+    <top>
+        <VBox spacing="5">
+            <padding>
+                <Insets top="15" right="18" bottom="12" left="18"/>
+            </padding>
+            <Label text="SYSTEM ZARZĄDZANIA PRZYCHODNIĄ"
+                   style="-fx-font-size: 20px; -fx-font-weight: bold;"/>
+            <Label fx:id="statusLabel"
+                   text="Uruchamianie aplikacji..."/>
+        </VBox>
+    </top>
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <tabs>
+                <Tab text="Dyżury">
+                    <content>
+                        <VBox spacing="10">
+                            <padding>
+                                <Insets top="15" right="15" bottom="15" left="15"/>
+                            </padding>
+                            <Label text="Dodawanie dyżuru"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Lekarz:"/>
+                                <ComboBox fx:id="shiftDoctorCombo"
+                                          prefWidth="190"/>
+                                <Label text="Gabinet:"/>
+                                <ComboBox fx:id="shiftRoomCombo"
+                                          prefWidth="130"/>
+                                <Label text="Data:"/>
+                                <DatePicker fx:id="shiftDatePicker"
+                                            prefWidth="130"/>
+                            </HBox>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Label text="Od:"/>
+                                <TextField fx:id="shiftStartTimeField"
+                                           promptText="08:00"
+                                           prefWidth="90"/>
+                                <Label text="Do:"/>
+                                <TextField fx:id="shiftEndTimeField"
+                                           promptText="16:00"
+                                           prefWidth="90"/>
+                                <Button text="Dodaj dyżur"
+                                        onAction="#addShift"/>
+                            </HBox>
+                            <Separator/>
+                            <Label text="Lista dyżurów"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8">
+                                <Button text="Pokaż szczegóły"
+                                        onAction="#showSelectedShiftDetails"/>
+                                <Button text="Usuń wybrany dyżur"
+                                        onAction="#deleteSelectedShift"/>
+                                <Button text="Odśwież"
+                                        onAction="#refreshAll"/>
+                            </HBox>
+                            <TableView fx:id="shiftsTable"
+                                       VBox.vgrow="ALWAYS"
+                                       prefHeight="450">
+                            </TableView>
+                        </VBox>
+                    </content>
+                </Tab>
+                <Tab text="Lekarze">
+                    <content>
+                        <VBox spacing="10">
+                            <padding>
+                                <Insets top="15" right="15" bottom="15" left="15"/>
+                            </padding>
+                            <Label text="Dodawanie lekarza"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <TextField fx:id="doctorFirstNameField"
+                                           promptText="Imię"
+                                           prefWidth="150"/>
+                                <TextField fx:id="doctorLastNameField"
+                                           promptText="Nazwisko"
+                                           prefWidth="150"/>
+                                <TextField fx:id="doctorPwzField"
+                                           promptText="Numer PWZ"
+                                           prefWidth="120"/>
+                                <ComboBox fx:id="doctorSpecializationCombo"
+                                          promptText="Specjalizacja"
+                                          prefWidth="170"/>
+                                <Button text="Dodaj lekarza"
+                                        onAction="#addDoctor"/>
+                            </HBox>
+                            <Separator/>
+                            <Label text="Lista lekarzy"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8">
+                                <Button text="Pokaż szczegóły i dyżury"
+                                        onAction="#showSelectedDoctorDetails"/>
+                                <Button text="Usuń wybranego lekarza"
+                                        onAction="#deleteSelectedDoctor"/>
+                                <Button text="Odśwież"
+                                        onAction="#refreshAll"/>
+                            </HBox>
+                            <TableView fx:id="doctorsTable"
+                                       VBox.vgrow="ALWAYS"
+                                       prefHeight="450">
+                            </TableView>
+                        </VBox>
+                    </content>
+                </Tab>
+                <Tab text="Gabinety">
+                    <content>
+                        <VBox spacing="10">
+                            <padding>
+                                <Insets top="15" right="15" bottom="15" left="15"/>
+                            </padding>
+                            <Label text="Dodawanie gabinetu"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <TextField fx:id="roomNumberField"
+                                           promptText="Numer / oznaczenie gabinetu"
+                                           prefWidth="220"/>
+                                <Button text="Dodaj gabinet"
+                                        onAction="#addRoom"/>
+                            </HBox>
+                            <Separator/>
+                            <Label text="Lista gabinetów"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8">
+                                <Button text="Pokaż szczegóły i dyżury"
+                                        onAction="#showSelectedRoomDetails"/>
+                                <Button text="Usuń wybrany gabinet"
+                                        onAction="#deleteSelectedRoom"/>
+                                <Button text="Odśwież"
+                                        onAction="#refreshAll"/>
+                            </HBox>
+                            <TableView fx:id="roomsTable"
+                                       VBox.vgrow="ALWAYS"
+                                       prefHeight="450">
+                            </TableView>
+                        </VBox>
+                    </content>
+                </Tab>
+                <Tab text="Pacjenci">
+                    <content>
+                        <VBox spacing="10">
+                            <padding>
+                                <Insets top="15" right="15" bottom="15" left="15"/>
+                            </padding>
+                            <Label text="Dodawanie pacjenta"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <TextField fx:id="patientFirstNameField"
+                                           promptText="Imię"
+                                           prefWidth="160"/>
+                                <TextField fx:id="patientLastNameField"
+                                           promptText="Nazwisko"
+                                           prefWidth="160"/>
+                                <TextField fx:id="patientPeselField"
+                                           promptText="PESEL"
+                                           prefWidth="130"/>
+                                <Button text="Dodaj pacjenta"
+                                        onAction="#addPatient"/>
+                            </HBox>
+                            <Separator/>
+                            <Label text="Lista pacjentów"
+                                   style="-fx-font-weight: bold;"/>
+                            <HBox spacing="8">
+                                <Button text="Pokaż szczegóły"
+                                        onAction="#showSelectedPatientDetails"/>
+                                <Button text="Usuń wybranego pacjenta"
+                                        onAction="#deleteSelectedPatient"/>
+                                <Button text="Odśwież"
+                                        onAction="#refreshAll"/>
+                            </HBox>
+                            <TableView fx:id="patientsTable"
+                                       VBox.vgrow="ALWAYS"
+                                       prefHeight="450">
+                            </TableView>
+                        </VBox>
+                    </content>
+                </Tab>
+            </tabs>
+        </TabPane>
+    </center>
+</BorderPane>
