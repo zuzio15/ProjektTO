@@ -9,7 +9,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import pl.project.room.Room;
+import pl.project.shift.Shift;
+import pl.project.shift.ShiftRepository;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -22,6 +27,9 @@ import static org.mockito.Mockito.*;
 
         @Mock
         private DoctorRepository doctorRepository;
+
+        @Mock
+        private ShiftRepository shiftRepository;
 
         @InjectMocks
         private DoctorService doctorService;
@@ -120,10 +128,26 @@ import static org.mockito.Mockito.*;
         @Test
         void deleteDoctorWhenExists() {
             when(doctorRepository.existsById(1L)).thenReturn(true);
+            when(shiftRepository.existsByDoctorId(1L)).thenReturn(false);
 
             doctorService.deleteDoctor(1L);
 
+            verify(shiftRepository).existsByDoctorId(1L);
             verify(doctorRepository).deleteById(1L);
+        }
+
+        @Test
+        void deleteDoctorWhenHasShifts() {
+            when(doctorRepository.existsById(1L)).thenReturn(true);
+            when(shiftRepository.existsByDoctorId(1L)).thenReturn(true);
+
+            ResponseStatusException ex = assertThrows(
+                    ResponseStatusException.class,
+                    () -> doctorService.deleteDoctor(1L)
+            );
+
+            assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+            verify(doctorRepository, never()).deleteById(any());
         }
 
         @Test
@@ -137,5 +161,37 @@ import static org.mockito.Mockito.*;
 
             assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
             verify(doctorRepository, never()).deleteById(any());
+        }
+
+        @Test
+        void getDoctorShiftsWhenDoctorExists() {
+            Doctor doctor = new Doctor("Jan", "Kowalski", "5425740", Specialization.CARDIOLOGY);
+            doctor.setId(1L);
+            Room room = new Room("A-12");
+            room.setId(2L);
+            Shift shift = new Shift(doctor, room, LocalDate.of(2026, 5, 10), LocalTime.of(8, 0), LocalTime.of(12, 0));
+            shift.setId(10L);
+
+            when(doctorRepository.existsById(1L)).thenReturn(true);
+            when(shiftRepository.findByDoctorIdOrderByDateAscStartTimeAsc(1L)).thenReturn(List.of(shift));
+
+            List<Shift> result = doctorService.getDoctorShifts(1L);
+
+            assertEquals(1, result.size());
+            assertEquals(10L, result.get(0).getId());
+            verify(shiftRepository).findByDoctorIdOrderByDateAscStartTimeAsc(1L);
+        }
+
+        @Test
+        void getDoctorShiftsWhenDoctorMissing() {
+            when(doctorRepository.existsById(99L)).thenReturn(false);
+
+            ResponseStatusException ex = assertThrows(
+                    ResponseStatusException.class,
+                    () -> doctorService.getDoctorShifts(99L)
+            );
+
+            assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+            verifyNoInteractions(shiftRepository);
         }
     }
