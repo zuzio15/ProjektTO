@@ -1,9 +1,10 @@
 
 package pl.project.patient;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 
 import java.util.List;
 
@@ -22,8 +23,8 @@ public class PatientService {
 
     public Patient getPatientById(Long id) {
         return patientRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono pacjenta o ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono pacjenta o ID: " + id));
     }
 
     public Patient addPatient(Patient patient) {
@@ -33,13 +34,12 @@ public class PatientService {
         patient.setPesel(pesel);
 
         if (!PeselValidator.isValid(pesel)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Niepoprawny numer PESEL: " + pesel);
+            throw new InvalidDataException("Niepoprawny numer PESEL: " + pesel);
         }
 
         if (patientRepository.existsByPesel(patient.getPesel())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Pacjent o numerze PESEL " + patient.getPesel() + " już istnieje");
+            throw new ConflictException(
+                    "Pacjent o numerze PESEL " + patient.getPesel() + " już istnieje");
         }
 
         return patientRepository.save(patient);
@@ -47,8 +47,7 @@ public class PatientService {
 
     public void deletePatient(Long id) {
         if (!patientRepository.existsById(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono pacjenta o ID: " + id);
+            throw new ResourceNotFoundException("Nie znaleziono pacjenta o ID: " + id);
         }
 
         patientRepository.deleteById(id);

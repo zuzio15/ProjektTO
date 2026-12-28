@@ -9,8 +9,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 
 import java.util.List;
 import java.util.Optional;
@@ -77,14 +78,12 @@ class PatientServiceTest {
         when(patientRepository.findById(1L))
                 .thenReturn(Optional.empty());
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> patientService.getPatientById(1L)
         );
 
-        // then
-        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
         verify(patientRepository).findById(1L);
     }
 
@@ -151,14 +150,12 @@ class PatientServiceTest {
         // given
         patient.setPesel("12345678901");
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                InvalidDataException.class,
                 () -> patientService.addPatient(patient)
         );
 
-        // then
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(patientRepository, never()).save(any());
     }
 
@@ -167,14 +164,12 @@ class PatientServiceTest {
         // given
         patient.setPesel("1234567890");
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                InvalidDataException.class,
                 () -> patientService.addPatient(patient)
         );
 
-        // then
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(patientRepository, never()).save(any());
     }
 
@@ -183,14 +178,12 @@ class PatientServiceTest {
         // given
         patient.setPesel("4405140145A");
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                InvalidDataException.class,
                 () -> patientService.addPatient(patient)
         );
 
-        // then
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verify(patientRepository, never()).save(any());
     }
 
@@ -233,14 +226,12 @@ class PatientServiceTest {
         // given
         patient.setPesel(invalidPesel);
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                InvalidDataException.class,
                 () -> patientService.addPatient(patient)
         );
 
-        // then
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
         verifyNoInteractions(patientRepository);
     }
 
@@ -250,14 +241,12 @@ class PatientServiceTest {
         when(patientRepository.existsByPesel("44051401458"))
                 .thenReturn(true);
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                ConflictException.class,
                 () -> patientService.addPatient(patient)
         );
 
-        // then
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(patientRepository, never()).save(any());
     }
 
@@ -283,14 +272,12 @@ class PatientServiceTest {
         when(patientRepository.existsById(1L))
                 .thenReturn(false);
 
-        // when
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
+        // when & then
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> patientService.deletePatient(1L)
         );
 
-        // then
-        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
         verify(patientRepository, never()).deleteById(anyLong());
     }
 }

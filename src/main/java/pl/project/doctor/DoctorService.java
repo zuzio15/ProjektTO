@@ -1,17 +1,23 @@
 package pl.project.doctor;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
+import pl.project.shift.Shift;
+import pl.project.shift.ShiftRepository;
 
 import java.util.List;
 
 @Service
 public class DoctorService {
     private final DoctorRepository doctorRepository;
+    private final ShiftRepository shiftRepository;
 
-    public DoctorService(DoctorRepository doctorRepository) {
+    public DoctorService(DoctorRepository doctorRepository, ShiftRepository shiftRepository) {
         this.doctorRepository = doctorRepository;
+        this.shiftRepository = shiftRepository;
     }
 
     public List<Doctor> getAllDoctors() {
@@ -20,8 +26,15 @@ public class DoctorService {
 
     public Doctor getDoctorById(Long id) {
         return doctorRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono lekarza o ID: " + id));
+    }
+
+    public List<Shift> getDoctorShifts(Long id) {
+        if (!doctorRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Nie znaleziono lekarza o ID: " + id);
+        }
+        return shiftRepository.findByDoctorIdOrderByDateAscStartTimeAsc(id);
     }
 
     public Doctor addDoctor(Doctor doctor) {
@@ -30,22 +43,25 @@ public class DoctorService {
         doctor.setPwzNumber(pwz);
 
         if (!isValidPwz(pwz)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Niepoprawny numer PWZ: " + pwz);
+            throw new InvalidDataException("Niepoprawny numer PWZ: " + pwz);
         }
 
         if (doctorRepository.existsByPwzNumber(doctor.getPwzNumber())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Lekarz o numerze PWZ " + doctor.getPwzNumber() + " już istnieje");
+            throw new ConflictException(
+                    "Lekarz o numerze PWZ " + doctor.getPwzNumber() + " już istnieje");
         }
 
         return doctorRepository.save(doctor);
     }
 
+    @Transactional
     public void deleteDoctor(Long id) {
         if (!doctorRepository.existsById(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + id);
+            throw new ResourceNotFoundException("Nie znaleziono lekarza o ID: " + id);
+        }
+        if (shiftRepository.existsByDoctorId(id)) {
+            throw new ConflictException(
+                    "Nie można usunąć lekarza o ID " + id + ", ponieważ ma przypisane dyżury");
         }
         doctorRepository.deleteById(id);
     }
