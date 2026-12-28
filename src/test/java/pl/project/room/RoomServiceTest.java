@@ -5,10 +5,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.Specialization;
+import pl.project.exception.ConflictException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.shift.Shift;
 import pl.project.shift.ShiftRepository;
 import java.time.LocalDate;
@@ -56,11 +56,10 @@ class RoomServiceTest {
     @Test
     void getMissingRoomById() {
         when(roomRepository.findById(99L)).thenReturn(Optional.empty());
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> roomService.getRoomById(99L)
         );
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
@@ -80,11 +79,10 @@ class RoomServiceTest {
     void addRoomWhenRoomNumberAlreadyExists() {
         Room input = new Room("101");
         when(roomRepository.existsByRoomNumber("101")).thenReturn(true);
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ConflictException.class,
                 () -> roomService.addRoom(input)
         );
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(roomRepository, never()).save(any());
     }
 
@@ -101,22 +99,20 @@ class RoomServiceTest {
     void deleteRoomWhenHasShifts() {
         when(roomRepository.existsById(1L)).thenReturn(true);
         when(shiftRepository.existsByRoomId(1L)).thenReturn(true);
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ConflictException.class,
                 () -> roomService.deleteRoom(1L)
         );
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(roomRepository, never()).deleteById(any());
     }
 
     @Test
     void deleteRoomWhenMissing() {
         when(roomRepository.existsById(99L)).thenReturn(false);
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> roomService.deleteRoom(99L)
         );
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verify(roomRepository, never()).deleteById(any());
     }
 
@@ -143,12 +139,11 @@ class RoomServiceTest {
     void getRoomShiftsWhenRoomMissing() {
         when(roomRepository.existsById(99L)).thenReturn(false);
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> roomService.getRoomShifts(99L)
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verifyNoInteractions(shiftRepository);
     }
 }

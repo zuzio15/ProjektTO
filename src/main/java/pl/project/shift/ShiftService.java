@@ -1,11 +1,12 @@
 package pl.project.shift;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.DoctorRepository;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.room.Room;
 import pl.project.room.RoomRepository;
 
@@ -36,53 +37,42 @@ public class ShiftService {
 
     public Shift getShiftById(Long id) {
         return shiftRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono dyżuru o ID: " + id));
-    }
-
-    public List<Shift> getShiftsByDoctorId(Long doctorId) {
-        return shiftRepository.findByDoctorIdOrderByDateAscStartTimeAsc(doctorId);
-    }
-
-    public List<Shift> getShiftsByRoomId(Long roomId) {
-        return shiftRepository.findByRoomIdOrderByDateAscStartTimeAsc(roomId);
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono dyżuru o ID: " + id));
     }
 
     @Transactional
     public Shift addShift(Long doctorId, Long roomId, LocalDate date, LocalTime startTime, LocalTime endTime) {
         if (doctorId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID lekarza jest wymagane");
+            throw new InvalidDataException("ID lekarza jest wymagane");
         }
         if (roomId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID gabinetu jest wymagane");
+            throw new InvalidDataException("ID gabinetu jest wymagane");
         }
         if (date == null || startTime == null || endTime == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Dzień oraz godziny rozpoczęcia i zakończenia dyżuru są wymagane");
+            throw new InvalidDataException(
+                    "Dzień oraz godziny rozpoczęcia i zakończenia dyżuru są wymagane");
         }
         if (!startTime.isBefore(endTime)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
+            throw new InvalidDataException(
                     "Godzina rozpoczęcia dyżuru musi być wcześniejsza niż godzina zakończenia");
         }
 
         Doctor doctor = doctorRepository.findById(doctorId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono lekarza o ID: " + doctorId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono lekarza o ID: " + doctorId));
 
         Room room = roomRepository.findById(roomId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono gabinetu o ID: " + roomId));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono gabinetu o ID: " + roomId));
 
         if (shiftRepository.existsDoctorConflict(doctorId, date, startTime, endTime)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
+            throw new ConflictException(
                     "Lekarz o ID " + doctorId + " ma już przypisany dyżur w podanym przedziale czasowym");
         }
 
         if (shiftRepository.existsRoomConflict(roomId, date, startTime, endTime)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
+            throw new ConflictException(
                     "Gabinet o ID " + roomId + " jest już zajęty w podanym przedziale czasowym");
         }
 
@@ -93,8 +83,7 @@ public class ShiftService {
     @Transactional
     public void deleteShift(Long id) {
         if (!shiftRepository.existsById(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono dyżuru o ID: " + id);
+            throw new ResourceNotFoundException("Nie znaleziono dyżuru o ID: " + id);
         }
         shiftRepository.deleteById(id);
     }

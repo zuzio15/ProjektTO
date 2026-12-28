@@ -1,9 +1,9 @@
 package pl.project.room;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import pl.project.exception.ConflictException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.shift.Shift;
 import pl.project.shift.ShiftRepository;
 
@@ -25,14 +25,13 @@ public class RoomService {
 
     public Room getRoomById(Long id) {
         return roomRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Nie znaleziono gabinetu o ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Nie znaleziono gabinetu o ID: " + id));
     }
 
     public List<Shift> getRoomShifts(Long id) {
         if (!roomRepository.existsById(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono gabinetu o ID: " + id);
+            throw new ResourceNotFoundException("Nie znaleziono gabinetu o ID: " + id);
         }
         return shiftRepository.findByRoomIdOrderByDateAscStartTimeAsc(id);
     }
@@ -42,8 +41,7 @@ public class RoomService {
         String roomNumber = room.getRoomNumber().trim();
         room.setRoomNumber(roomNumber);
         if (roomRepository.existsByRoomNumber(roomNumber)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Gabinet o oznaczeniu " + roomNumber + " już istnieje");
+            throw new ConflictException("Gabinet o oznaczeniu " + roomNumber + " już istnieje");
         }
         return roomRepository.save(room);
     }
@@ -51,12 +49,10 @@ public class RoomService {
     @Transactional
     public void deleteRoom(Long id) {
         if (!roomRepository.existsById(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Nie znaleziono gabinetu o ID: " + id);
+            throw new ResourceNotFoundException("Nie znaleziono gabinetu o ID: " + id);
         }
         if (shiftRepository.existsByRoomId(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
+            throw new ConflictException(
                     "Nie można usunąć gabinetu o ID " + id + ", ponieważ ma przypisane dyżury");
         }
         roomRepository.deleteById(id);

@@ -5,15 +5,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.DoctorMapper;
 import pl.project.doctor.Specialization;
+import pl.project.exception.ConflictException;
 import pl.project.exception.GlobalExceptionHandler;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.room.Room;
 import pl.project.room.RoomMapper;
 
@@ -91,7 +92,7 @@ class ShiftControllerTest {
     @Test
     void shouldReturnNotFoundWhenShiftDoesNotExist() throws Exception {
         when(shiftService.getShiftById(99L))
-                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono dyżuru o ID: 99"));
+                .thenThrow(new ResourceNotFoundException("Nie znaleziono dyżuru o ID: 99"));
 
         mockMvc.perform(get("/api/shifts/99"))
                 .andExpect(status().isNotFound())
@@ -178,8 +179,7 @@ class ShiftControllerTest {
     @Test
     void shouldReturnConflictWhenShiftCollides() throws Exception {
         when(shiftService.addShift(1L, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(10, 0), LocalTime.of(14, 0)))
-                .thenThrow(new ResponseStatusException(
-                        HttpStatus.CONFLICT,
+                .thenThrow(new ConflictException(
                         "Lekarz o ID 1 ma już przypisany dyżur w podanym przedziale czasowym"));
 
         String requestBody = """
@@ -202,6 +202,31 @@ class ShiftControllerTest {
     }
 
     @Test
+    void shouldReturnBadRequestWhenShiftTimeRangeIsInvalid() throws Exception {
+        when(shiftService.addShift(1L, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(16, 0), LocalTime.of(12, 0)))
+                .thenThrow(new InvalidDataException(
+                        "Godzina rozpoczęcia dyżuru musi być wcześniejsza niż godzina zakończenia"));
+
+        String requestBody = """
+                {
+                  "doctorId": 1,
+                  "roomId": 2,
+                  "date": "2026-05-10",
+                  "startTime": "16:00",
+                  "endTime": "12:00"
+                }
+                """;
+
+        mockMvc.perform(post("/api/shifts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value(
+                        "Godzina rozpoczęcia dyżuru musi być wcześniejsza niż godzina zakończenia"));
+    }
+
+    @Test
     void shouldDeleteShift() throws Exception {
         mockMvc.perform(delete("/api/shifts/10"))
                 .andExpect(status().isNoContent());
@@ -211,7 +236,7 @@ class ShiftControllerTest {
 
     @Test
     void shouldReturnNotFoundWhenDeletingMissingShift() throws Exception {
-        doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Nie znaleziono dyżuru o ID: 99"))
+        doThrow(new ResourceNotFoundException("Nie znaleziono dyżuru o ID: 99"))
                 .when(shiftService).deleteShift(99L);
 
         mockMvc.perform(delete("/api/shifts/99"))

@@ -5,11 +5,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.DoctorRepository;
 import pl.project.doctor.Specialization;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.room.Room;
 import pl.project.room.RoomRepository;
 
@@ -90,46 +91,10 @@ class ShiftServiceTest {
     void getMissingShiftById() {
         when(shiftRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> shiftService.getShiftById(99L)
         );
-
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
-    }
-
-    @Test
-    void getShiftsByDoctorId() {
-        Shift shift = new Shift(
-                sampleDoctor(1L),
-                sampleRoom(2L),
-                LocalDate.of(2026, 5, 10),
-                LocalTime.of(8, 0),
-                LocalTime.of(12, 0)
-        );
-        when(shiftRepository.findByDoctorIdOrderByDateAscStartTimeAsc(1L)).thenReturn(List.of(shift));
-
-        List<Shift> result = shiftService.getShiftsByDoctorId(1L);
-
-        assertEquals(1, result.size());
-        verify(shiftRepository).findByDoctorIdOrderByDateAscStartTimeAsc(1L);
-    }
-
-    @Test
-    void getShiftsByRoomId() {
-        Shift shift = new Shift(
-                sampleDoctor(1L),
-                sampleRoom(2L),
-                LocalDate.of(2026, 5, 10),
-                LocalTime.of(8, 0),
-                LocalTime.of(12, 0)
-        );
-        when(shiftRepository.findByRoomIdOrderByDateAscStartTimeAsc(2L)).thenReturn(List.of(shift));
-
-        List<Shift> result = shiftService.getShiftsByRoomId(2L);
-
-        assertEquals(1, result.size());
-        verify(shiftRepository).findByRoomIdOrderByDateAscStartTimeAsc(2L);
     }
 
     @Test
@@ -163,23 +128,21 @@ class ShiftServiceTest {
 
     @Test
     void addShiftWhenDoctorIdIsNull() {
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(null, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(8, 0), LocalTime.of(12, 0))
         );
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verifyNoInteractions(doctorRepository, roomRepository, shiftRepository);
     }
 
     @Test
     void addShiftWhenRoomIdIsNull() {
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, null, LocalDate.of(2026, 5, 10), LocalTime.of(8, 0), LocalTime.of(12, 0))
         );
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verifyNoInteractions(doctorRepository, roomRepository, shiftRepository);
     }
 
@@ -189,43 +152,41 @@ class ShiftServiceTest {
         LocalTime start = LocalTime.of(8, 0);
         LocalTime end = LocalTime.of(12, 0);
 
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, 2L, null, start, end)
-        ).getStatusCode());
+        );
 
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, 2L, date, null, end)
-        ).getStatusCode());
+        );
 
-        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, 2L, date, start, null)
-        ).getStatusCode());
+        );
 
         verifyNoInteractions(doctorRepository, roomRepository, shiftRepository);
     }
 
     @Test
     void addShiftWhenStartTimeEqualsEndTime() {
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(10, 0), LocalTime.of(10, 0))
         );
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verifyNoInteractions(doctorRepository, roomRepository, shiftRepository);
     }
 
     @Test
     void addShiftWhenStartTimeIsAfterEndTime() {
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                InvalidDataException.class,
                 () -> shiftService.addShift(1L, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(22, 0), LocalTime.of(6, 0))
         );
 
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verifyNoInteractions(doctorRepository, roomRepository, shiftRepository);
     }
 
@@ -233,12 +194,11 @@ class ShiftServiceTest {
     void addShiftWhenDoctorDoesNotExist() {
         when(doctorRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> shiftService.addShift(99L, 2L, LocalDate.of(2026, 5, 10), LocalTime.of(8, 0), LocalTime.of(12, 0))
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verifyNoInteractions(roomRepository, shiftRepository);
     }
 
@@ -247,12 +207,11 @@ class ShiftServiceTest {
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(sampleDoctor(1L)));
         when(roomRepository.findById(99L)).thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> shiftService.addShift(1L, 99L, LocalDate.of(2026, 5, 10), LocalTime.of(8, 0), LocalTime.of(12, 0))
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verifyNoInteractions(shiftRepository);
     }
 
@@ -266,12 +225,11 @@ class ShiftServiceTest {
         when(roomRepository.findById(2L)).thenReturn(Optional.of(sampleRoom(2L)));
         when(shiftRepository.existsDoctorConflict(1L, date, start, end)).thenReturn(true);
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ConflictException.class,
                 () -> shiftService.addShift(1L, 2L, date, start, end)
         );
 
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(shiftRepository, never()).save(any());
     }
 
@@ -286,12 +244,11 @@ class ShiftServiceTest {
         when(shiftRepository.existsDoctorConflict(1L, date, start, end)).thenReturn(false);
         when(shiftRepository.existsRoomConflict(2L, date, start, end)).thenReturn(true);
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ConflictException.class,
                 () -> shiftService.addShift(1L, 2L, date, start, end)
         );
 
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(shiftRepository, never()).save(any());
     }
 
@@ -308,12 +265,11 @@ class ShiftServiceTest {
     void deleteShiftWhenMissing() {
         when(shiftRepository.existsById(99L)).thenReturn(false);
 
-        ResponseStatusException ex = assertThrows(
-                ResponseStatusException.class,
+        assertThrows(
+                ResourceNotFoundException.class,
                 () -> shiftService.deleteShift(99L)
         );
 
-        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verify(shiftRepository, never()).deleteById(any());
     }
 }

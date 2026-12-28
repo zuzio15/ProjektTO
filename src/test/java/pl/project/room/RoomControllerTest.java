@@ -6,14 +6,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.DoctorMapper;
 import pl.project.doctor.Specialization;
+import pl.project.exception.ConflictException;
 import pl.project.exception.GlobalExceptionHandler;
 import pl.project.shift.Shift;
 import pl.project.shift.ShiftMapper;
@@ -159,8 +158,7 @@ class RoomControllerTest {
 
     @Test
     void shouldReturnConflictWhenDeletingRoomWithShifts() throws Exception {
-        doThrow(new ResponseStatusException(
-                HttpStatus.CONFLICT,
+        doThrow(new ConflictException(
                 "Nie można usunąć gabinetu o ID 3, ponieważ ma przypisane dyżury"))
                 .when(roomService).deleteRoom(3L);
 

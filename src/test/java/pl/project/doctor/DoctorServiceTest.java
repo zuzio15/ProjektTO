@@ -7,8 +7,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.room.Room;
 import pl.project.shift.Shift;
 import pl.project.shift.ShiftRepository;
@@ -65,12 +66,10 @@ import static org.mockito.Mockito.*;
         void getMissingDoctorById() {
             when(doctorRepository.findById(99L)).thenReturn(Optional.empty());
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    ResourceNotFoundException.class,
                     () -> doctorService.getDoctorById(99L)
             );
-
-            assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         }
 
         @Test
@@ -102,12 +101,11 @@ import static org.mockito.Mockito.*;
         void addDoctorWhenPwzIsInvalid(String invalidPwz) {
             Doctor input = new Doctor("Jan", "Kowalski", invalidPwz, Specialization.CARDIOLOGY);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    InvalidDataException.class,
                     () -> doctorService.addDoctor(input)
             );
 
-            assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
             verifyNoInteractions(doctorRepository);
         }
 
@@ -116,12 +114,11 @@ import static org.mockito.Mockito.*;
             Doctor input = new Doctor("Jan", "Kowalski", "5425740", Specialization.CARDIOLOGY);
             when(doctorRepository.existsByPwzNumber("5425740")).thenReturn(true);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    ConflictException.class,
                     () -> doctorService.addDoctor(input)
             );
 
-            assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
             verify(doctorRepository, never()).save(any());
         }
 
@@ -141,12 +138,11 @@ import static org.mockito.Mockito.*;
             when(doctorRepository.existsById(1L)).thenReturn(true);
             when(shiftRepository.existsByDoctorId(1L)).thenReturn(true);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    ConflictException.class,
                     () -> doctorService.deleteDoctor(1L)
             );
 
-            assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
             verify(doctorRepository, never()).deleteById(any());
         }
 
@@ -154,12 +150,11 @@ import static org.mockito.Mockito.*;
         void deleteDoctorWhenMissing() {
             when(doctorRepository.existsById(99L)).thenReturn(false);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    ResourceNotFoundException.class,
                     () -> doctorService.deleteDoctor(99L)
             );
 
-            assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
             verify(doctorRepository, never()).deleteById(any());
         }
 
@@ -186,12 +181,11 @@ import static org.mockito.Mockito.*;
         void getDoctorShiftsWhenDoctorMissing() {
             when(doctorRepository.existsById(99L)).thenReturn(false);
 
-            ResponseStatusException ex = assertThrows(
-                    ResponseStatusException.class,
+            assertThrows(
+                    ResourceNotFoundException.class,
                     () -> doctorService.getDoctorShifts(99L)
             );
 
-            assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
             verifyNoInteractions(shiftRepository);
         }
     }
