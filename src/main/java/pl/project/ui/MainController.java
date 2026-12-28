@@ -15,10 +15,12 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.util.StringConverter;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 import pl.project.doctor.Doctor;
 import pl.project.doctor.DoctorService;
 import pl.project.doctor.Specialization;
+import pl.project.exception.ConflictException;
+import pl.project.exception.InvalidDataException;
+import pl.project.exception.ResourceNotFoundException;
 import pl.project.patient.Patient;
 import pl.project.patient.PatientService;
 import pl.project.room.Room;
@@ -869,10 +871,12 @@ public class MainController {
         Throwable current = exception;
 
         while (current != null) {
-            if (current instanceof ResponseStatusException responseException
-                    && responseException.getReason() != null) {
+            if ((current instanceof ResourceNotFoundException
+                    || current instanceof InvalidDataException
+                    || current instanceof ConflictException)
+                    && current.getMessage() != null) {
 
-                message = responseException.getReason();
+                message = current.getMessage();
                 break;
             }
 
