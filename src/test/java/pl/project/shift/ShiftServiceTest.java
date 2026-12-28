@@ -2,6 +2,8 @@ package pl.project.shift;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -107,8 +109,8 @@ class ShiftServiceTest {
 
         when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
         when(roomRepository.findById(2L)).thenReturn(Optional.of(room));
-        when(shiftRepository.existsDoctorConflict(1L, date, start, end)).thenReturn(false);
-        when(shiftRepository.existsRoomConflict(2L, date, start, end)).thenReturn(false);
+        when(shiftRepository.findByDoctorIdAndDate(1L, date)).thenReturn(List.of());
+        when(shiftRepository.findByRoomIdAndDate(2L, date)).thenReturn(List.of());
         when(shiftRepository.save(any(Shift.class))).thenAnswer(invocation -> {
             Shift s = invocation.getArgument(0);
             s.setId(5L);
@@ -123,6 +125,35 @@ class ShiftServiceTest {
         assertEquals(date, saved.getDate());
         assertEquals(start, saved.getStartTime());
         assertEquals(end, saved.getEndTime());
+        verify(shiftRepository).save(any(Shift.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "06:00, 08:00", // kończy się dokładnie w momencie startu istniejącego (08:00-12:00)
+            "12:00, 16:00", // zaczyna się dokładnie w momencie zakończenia istniejącego
+            "06:00, 07:30", // całkowicie przed
+            "13:00, 17:00"  // całkowicie po
+    })
+    void addShiftWhenTimeDoesNotOverlap(String startStr, String endStr) {
+        Doctor doctor = sampleDoctor(1L);
+        Room room = sampleRoom(2L);
+        LocalDate date = LocalDate.of(2026, 5, 10);
+        Shift existing = new Shift(doctor, room, date, LocalTime.of(8, 0), LocalTime.of(12, 0));
+
+        LocalTime newStart = LocalTime.parse(startStr);
+        LocalTime newEnd = LocalTime.parse(endStr);
+
+        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(roomRepository.findById(2L)).thenReturn(Optional.of(room));
+        when(shiftRepository.findByDoctorIdAndDate(1L, date)).thenReturn(List.of(existing));
+        when(shiftRepository.findByRoomIdAndDate(2L, date)).thenReturn(List.of(existing));
+        when(shiftRepository.save(any(Shift.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Shift saved = shiftService.addShift(1L, 2L, date, newStart, newEnd);
+
+        assertEquals(newStart, saved.getStartTime());
+        assertEquals(newEnd, saved.getEndTime());
         verify(shiftRepository).save(any(Shift.class));
     }
 
@@ -215,41 +246,72 @@ class ShiftServiceTest {
         verifyNoInteractions(shiftRepository);
     }
 
-    @Test
-    void addShiftWhenDoctorHasConflict() {
+    @ParameterizedTest
+    @CsvSource({
+            "08:00, 12:00", // identyczny przedział
+            "10:00, 14:00", // nachodzi na koniec
+            "06:00, 10:00", // nachodzi na początek
+            "09:00, 11:00", // zawiera się wewnątrz
+            "07:00, 15:00"  // obejmuje cały istniejący dyżur
+    })
+    void addShiftWhenDoctorHasOverlappingShiftInAnotherRoom(String startStr, String endStr) {
+        Doctor doctor = sampleDoctor(1L);
+        Room existingRoom = sampleRoom(1L);
+        Room newRoom = sampleRoom(2L);
         LocalDate date = LocalDate.of(2026, 5, 10);
-        LocalTime start = LocalTime.of(10, 0);
-        LocalTime end = LocalTime.of(14, 0);
+        Shift existing = new Shift(doctor, existingRoom, date, LocalTime.of(8, 0), LocalTime.of(12, 0));
 
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(sampleDoctor(1L)));
-        when(roomRepository.findById(2L)).thenReturn(Optional.of(sampleRoom(2L)));
-        when(shiftRepository.existsDoctorConflict(1L, date, start, end)).thenReturn(true);
+        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(roomRepository.findById(2L)).thenReturn(Optional.of(newRoom));
+        when(shiftRepository.findByDoctorIdAndDate(1L, date)).thenReturn(List.of(existing));
 
         assertThrows(
                 ConflictException.class,
-                () -> shiftService.addShift(1L, 2L, date, start, end)
+                () -> shiftService.addShift(1L, 2L, date, LocalTime.parse(startStr), LocalTime.parse(endStr))
+        );
+
+        verify(shiftRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "08:00, 12:00", // identyczny przedział
+            "11:00, 15:00", // nachodzi na koniec
+            "06:00, 09:00", // nachodzi na początek
+            "09:00, 11:00", // zawiera się wewnątrz
+            "07:00, 13:00"  // obejmuje cały istniejący dyżur
+    })
+    void addShiftWhenRoomHasOverlappingShiftWithAnotherDoctor(String startStr, String endStr) {
+        Doctor existingDoctor = sampleDoctor(1L);
+        Doctor newDoctor = sampleDoctor(2L);
+        Room room = sampleRoom(2L);
+        LocalDate date = LocalDate.of(2026, 5, 10);
+        Shift existing = new Shift(existingDoctor, room, date, LocalTime.of(8, 0), LocalTime.of(12, 0));
+
+        when(doctorRepository.findById(2L)).thenReturn(Optional.of(newDoctor));
+        when(roomRepository.findById(2L)).thenReturn(Optional.of(room));
+        when(shiftRepository.findByDoctorIdAndDate(2L, date)).thenReturn(List.of());
+        when(shiftRepository.findByRoomIdAndDate(2L, date)).thenReturn(List.of(existing));
+
+        assertThrows(
+                ConflictException.class,
+                () -> shiftService.addShift(2L, 2L, date, LocalTime.parse(startStr), LocalTime.parse(endStr))
         );
 
         verify(shiftRepository, never()).save(any());
     }
 
     @Test
-    void addShiftWhenRoomHasConflict() {
-        LocalDate date = LocalDate.of(2026, 5, 10);
-        LocalTime start = LocalTime.of(10, 0);
-        LocalTime end = LocalTime.of(14, 0);
-
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(sampleDoctor(1L)));
-        when(roomRepository.findById(2L)).thenReturn(Optional.of(sampleRoom(2L)));
-        when(shiftRepository.existsDoctorConflict(1L, date, start, end)).thenReturn(false);
-        when(shiftRepository.existsRoomConflict(2L, date, start, end)).thenReturn(true);
-
-        assertThrows(
-                ConflictException.class,
-                () -> shiftService.addShift(1L, 2L, date, start, end)
+    void doesNotOverlapOnDifferentDate() {
+        Shift shift = new Shift(
+                sampleDoctor(1L),
+                sampleRoom(2L),
+                LocalDate.of(2026, 5, 10),
+                LocalTime.of(8, 0),
+                LocalTime.of(12, 0)
         );
 
-        verify(shiftRepository, never()).save(any());
+        assertFalse(shift.overlapsWith(LocalDate.of(2026, 5, 11), LocalTime.of(8, 0), LocalTime.of(12, 0)));
     }
 
     @Test

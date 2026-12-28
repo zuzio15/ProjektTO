@@ -66,12 +66,16 @@ public class ShiftService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Nie znaleziono gabinetu o ID: " + roomId));
 
-        if (shiftRepository.existsDoctorConflict(doctorId, date, startTime, endTime)) {
+        boolean doctorHasConflict = shiftRepository.findByDoctorIdAndDate(doctorId, date).stream()
+                .anyMatch(existing -> existing.overlapsWith(date, startTime, endTime));
+        if (doctorHasConflict) {
             throw new ConflictException(
                     "Lekarz o ID " + doctorId + " ma już przypisany dyżur w podanym przedziale czasowym");
         }
 
-        if (shiftRepository.existsRoomConflict(roomId, date, startTime, endTime)) {
+        boolean roomHasConflict = shiftRepository.findByRoomIdAndDate(roomId, date).stream()
+                .anyMatch(existing -> existing.overlapsWith(date, startTime, endTime));
+        if (roomHasConflict) {
             throw new ConflictException(
                     "Gabinet o ID " + roomId + " jest już zajęty w podanym przedziale czasowym");
         }

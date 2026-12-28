@@ -96,4 +96,10 @@ public class Shift {
     public void setEndTime(LocalTime endTime) {
         this.endTime = endTime;
     }
+
+    public boolean overlapsWith(LocalDate otherDate, LocalTime otherStartTime, LocalTime otherEndTime) {
+        return this.date.equals(otherDate)
+                && this.startTime.isBefore(otherEndTime)
+                && this.endTime.isAfter(otherStartTime);
+    }
 }
